@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "english-exam-bot"
+version = "1.0.0"
+description = "Telegram IELTS practice bot with GigaChat feedback"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "aiogram>=3.13,<4",
+  "gigachat>=0.2.0,<1",
+  "python-dotenv>=1.0,<2",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3,<9",
+  "pytest-asyncio>=0.24,<2",
+  "ruff>=0.8,<1",
+  "mypy>=1.13,<2",
+  "types-requests>=2.32",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["english_exam_bot"]
+exclude = ["tests/", ".venv/"]
+
+[[tool.mypy.overrides]]
+module = ["gigachat", "gigachat.*"]
+ignore_missing_imports = true
+
+[tool.setuptools.packages.find]
+where = ["src"]

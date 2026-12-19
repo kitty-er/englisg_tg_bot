@@ -1,0 +1,116 @@
+Metadata-Version: 2.4
+Name: english-exam-bot
+Version: 1.0.0
+Summary: Telegram IELTS practice bot with GigaChat feedback
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: aiogram<4,>=3.13
+Requires-Dist: gigachat<1,>=0.2.0
+Requires-Dist: python-dotenv<2,>=1.0
+
+# IELTS Telegram Tutor
+
+Telegram-бот для практики IELTS Listening, Reading и Writing. Материалы берутся из
+[ielts-ai-dataset](https://github.com/LuchoBazz/ielts-ai-dataset), объяснения и оценка
+письменных работ выполняются через GigaChat.
+
+## Что реализовано
+
+- Telegram-меню Listening / Reading / Writing и возврат в главное меню.
+- Загрузка JSON из двух категорий датасета: `practice_drills` и `synthetic_official_mocks`.
+- Отправка аудио, только если связанный аудиофайл действительно присутствует локально.
+- Listening/Reading оцениваются по ключам ответа из JSON; GigaChat только объясняет ошибки.
+- Writing получает педагогический разбор по четырём критериям IELTS.
+- Сохранение числа попыток и результатов в SQLite, экран «Мой прогресс».
+- Обработка временной недоступности GigaChat.
+- Pytest, Ruff, Mypy strict и GitHub Actions.
+
+## Требования
+
+- Python 3.12
+- `uv`
+- Telegram Bot Token
+- GigaChat Authorization Key и доступная модель GigaChat
+
+## Установка на Windows / PyCharm
+
+```powershell
+# Перейдите в папку проекта
+uv sync --all-groups
+
+# Скачайте оригинальный датасет в папку dataset/
+uv run python scripts/download_dataset.py
+
+# Создайте локальный файл конфигурации
+Copy-Item .env.example .env
+```
+
+Откройте `.env` и заполните `TELEGRAM_BOT_TOKEN`, `GIGACHAT_CREDENTIALS` и
+`GIGACHAT_MODEL`. Не публикуйте `.env` и не отправляйте его в GitHub.
+
+## Получение подключений
+
+### Telegram
+
+1. Откройте Telegram и найдите официального бота `@BotFather`.
+2. Создайте нового бота командой `/newbot`.
+3. Скопируйте выданный токен в `TELEGRAM_BOT_TOKEN`.
+
+### GigaChat
+
+1. Войдите в GigaChat API Studio и создайте проект API.
+2. В настройках API получите Authorization Key.
+3. Укажите его в `GIGACHAT_CREDENTIALS`.
+4. Для личного проекта оставьте `GIGACHAT_SCOPE=GIGACHAT_API_PERS`.
+5. Укажите доступную вашему проекту модель в `GIGACHAT_MODEL`.
+
+SDK GigaChat использует сертификаты НУЦ Минцифры. При ошибке SSL установите
+сертификат по официальной инструкции Sber; отключать проверку сертификатов
+в рабочем режиме не рекомендуется.
+
+## Запуск
+
+```powershell
+uv run python -m english_exam_bot.bot.main
+```
+
+Команду выполнять из корня проекта после `uv sync`. Бот работает через long polling,
+поэтому отдельный сервер и публичный webhook не требуются.
+
+## Проверки
+
+```powershell
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy --strict .
+```
+
+## Архитектура
+
+- `bot/` — Telegram handlers, состояния и клавиатуры.
+- `data/` — чтение JSON и нормализация данных.
+- `services/gigachat.py` — единственная точка взаимодействия с SDK.
+- `services/evaluator.py` — педагогические промпты.
+- `services/task_service.py` — выбор упражнений и проверка по ключам датасета.
+- `services/progress.py` — SQLite-статистика.
+- `tests/` — тесты без сетевых обращений.
+- `.github/workflows/ci.yml` — автоматические проверки на push и pull request.
+
+## Важное замечание о формате датасета
+
+README исходного репозитория описывает расположение файлов, но не задаёт единую
+строгую JSON-схему для всех трёх разделов. Поэтому загрузчик поддерживает набор
+распространённых названий полей, сохраняет исходный JSON и не придумывает ключи
+ответов. Перед сдачей проекта рекомендуется открыть реальные JSON-файлы и проверить,
+что их поля распознаны. Если конкретный файл использует вложенную/нестандартную
+структуру, нужно добавить точный адаптер в `data/dataset_loader.py`.
+
+Listening без аудиофайла не выдаётся за настоящее аудирование: бот явно сообщает,
+что аудио отсутствует. Для заданий без ключей Listening/Reading бот не выставляет
+автоматическую оценку.
+
+## Лицензия и атрибуция
+
+Учебные материалы загружаются из репозитория LuchoBazz/ielts-ai-dataset.
+Проверьте условия CC BY 4.0 и сохраните атрибуцию исходному автору при публикации.
