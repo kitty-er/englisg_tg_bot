@@ -18,14 +18,16 @@ def dataset_dir(tmp_path: Path) -> Path:
     writing.mkdir(parents=True)
     listening.mkdir(parents=True)
     (reading / "sample.json").write_text(
-        json.dumps({
-            "title": "Reading sample",
-            "passage": "A short passage.",
-            "questions": [
-                {"question": "What is this?", "answer": "A"},
-                {"question": "Choose a number", "answer": ["2", "two"]},
-            ],
-        }),
+        json.dumps(
+            {
+                "title": "Reading sample",
+                "passage": "A short passage.",
+                "questions": [
+                    {"question": "What is this?", "answer": "A"},
+                    {"question": "Choose a number", "answer": ["2", "two"]},
+                ],
+            }
+        ),
         encoding="utf-8",
     )
     (writing / "sample.json").write_text(
@@ -33,8 +35,13 @@ def dataset_dir(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (listening / "sample.json").write_text(
-        json.dumps({"title": "Listening sample", "transcript": "Audio transcript",
-                    "questions": [{"question": "Name?", "correct_answer": "Alex"}]}),
+        json.dumps(
+            {
+                "title": "Listening sample",
+                "transcript": "Audio transcript",
+                "questions": [{"question": "Name?", "correct_answer": "Alex"}],
+            }
+        ),
         encoding="utf-8",
     )
     return tmp_path

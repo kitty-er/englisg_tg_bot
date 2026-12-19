@@ -23,8 +23,9 @@ async def run() -> None:
         raise RuntimeError(
             "Не найдено ни одного задания. Проверьте DATASET_DIR и структуру датасета."
         )
-    counts = {section.value: sum(item.section is section for item in exercises)
-              for section in Section}
+    counts = {
+        section.value: sum(item.section is section for item in exercises) for section in Section
+    }
     logging.info("Загружены задания: %s", counts)
     tasks = TaskService(exercises)
     giga = GigaChatService(

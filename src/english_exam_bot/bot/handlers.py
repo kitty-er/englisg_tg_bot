@@ -2,7 +2,7 @@
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from english_exam_bot.bot.keyboards import exercise_menu, main_menu
 from english_exam_bot.bot.states import PracticeStates
@@ -12,6 +12,28 @@ from english_exam_bot.services.progress import ProgressStore
 from english_exam_bot.services.task_service import TaskService
 
 router = Router()
+
+_TG_MAX_LEN = 3900
+
+
+def _split_text(text: str, limit: int = _TG_MAX_LEN) -> list[str]:
+    """Split long messages to stay within Telegram limits."""
+    if len(text) <= limit:
+        return [text]
+    chunks: list[str] = []
+    current: list[str] = []
+    size = 0
+    for line in text.splitlines(keepends=True):
+        if size + len(line) > limit and current:
+            chunks.append("".join(current))
+            current = [line]
+            size = len(line)
+        else:
+            current.append(line)
+            size += len(line)
+    if current:
+        chunks.append("".join(current))
+    return chunks
 
 
 def _format_exercise(exercise: Exercise) -> str:
@@ -37,7 +59,10 @@ def _format_exercise(exercise: Exercise) -> str:
 
 
 async def _send_exercise(
-    message: Message, state: FSMContext, tasks: TaskService, section: Section,
+    message: Message,
+    state: FSMContext,
+    tasks: TaskService,
+    section: Section,
     exclude_id: str | None = None,
 ) -> None:
     """Select, display, and store an active exercise."""
@@ -61,22 +86,22 @@ async def _send_exercise(
     else:
         await state.set_state(PracticeStates.waiting_objective_answers)
         prompt = (
-            "Отправь ответы одним сообщением: по одному на строку, "
-            "в том же порядке, что и вопросы."
+            "Отправь ответы одним сообщением: по одному на строку, в том же порядке, что и вопросы."
         )
-    await message.answer(
-        _format_exercise(exercise) + "\n\n" + prompt,
-        reply_markup=exercise_menu(section),
-    )
+    full_text = _format_exercise(exercise) + "\n\n" + prompt
+    for chunk in _split_text(full_text):
+        await message.answer(chunk, reply_markup=exercise_menu(section))
+    if section is Section.WRITING:
+        for image in exercise.image_files:
+            await message.answer_photo(FSInputFile(image))
     if section is Section.LISTENING:
         for audio in exercise.audio_files:
-            await message.answer_audio(audio.open("rb"))
+            await message.answer_audio(FSInputFile(audio))
 
 
-def register_handlers(
-    tasks: TaskService, evaluator: Evaluator, progress: ProgressStore
-) -> Router:
+def register_handlers(tasks: TaskService, evaluator: Evaluator, progress: ProgressStore) -> Router:
     """Register handlers with injected application services."""
+
     @router.message(F.text == "/start")
     async def start(message: Message, state: FSMContext) -> None:
         await state.clear()
@@ -96,17 +121,22 @@ def register_handlers(
     async def select_section(callback: CallbackQuery, state: FSMContext) -> None:
         raw = (callback.data or "").split(":", maxsplit=1)[1]
         section = Section(raw)
-        if callback.message:
-            await _send_exercise(callback.message, state, tasks, section)
+        message = callback.message
+        if isinstance(message, Message):
+            await _send_exercise(message, state, tasks, section)
         await callback.answer()
 
     @router.callback_query(F.data.startswith("retry:"))
     async def retry(callback: CallbackQuery, state: FSMContext) -> None:
         section = Section((callback.data or "").split(":", maxsplit=1)[1])
         previous = await state.get_data()
-        if callback.message:
+        message = callback.message
+        if isinstance(message, Message):
             await _send_exercise(
-                callback.message, state, tasks, section,
+                message,
+                state,
+                tasks,
+                section,
                 str(previous.get("exercise_id", "")) or None,
             )
         await callback.answer()
@@ -132,13 +162,23 @@ def register_handlers(
             await message.answer("Пожалуйста, отправь текст эссе обычным сообщением.")
             return
         data = await state.get_data()
-        exercise = tasks.get(str(data.get("exercise_id", "")))
+        try:
+            exercise = tasks.get(str(data.get("exercise_id", "")))
+        except LookupError as error:
+            await message.answer(str(error), reply_markup=main_menu())
+            await state.clear()
+            return
         await message.answer("Проверяю Writing. Это может занять некоторое время…")
         try:
             feedback = await evaluator.evaluate_writing(exercise, message.text)
-            progress.add(message.from_user.id if message.from_user else 0,
-                         Section.WRITING, None, None)
-            await message.answer(feedback, reply_markup=main_menu())
+            progress.add(
+                message.from_user.id if message.from_user else 0,
+                Section.WRITING,
+                None,
+                None,
+            )
+            for chunk in _split_text(feedback):
+                await message.answer(chunk, reply_markup=main_menu())
         except RuntimeError:
             await message.answer(
                 "Не удалось связаться с GigaChat. Попробуй позже; бот продолжает работать.",
@@ -152,7 +192,12 @@ def register_handlers(
             await message.answer("Отправь ответы текстом, по одному на строку.")
             return
         data = await state.get_data()
-        exercise = tasks.get(str(data.get("exercise_id", "")))
+        try:
+            exercise = tasks.get(str(data.get("exercise_id", "")))
+        except LookupError as error:
+            await message.answer(str(error), reply_markup=main_menu())
+            await state.clear()
+            return
         answers = [line.strip() for line in message.text.splitlines() if line.strip()]
         try:
             correct, total, details = tasks.grade(exercise, answers)
@@ -163,18 +208,23 @@ def register_handlers(
             )
             await state.clear()
             return
-        progress.add(message.from_user.id if message.from_user else 0,
-                     exercise.section, correct, total)
-        await message.answer(
+        progress.add(
+            message.from_user.id if message.from_user else 0,
+            exercise.section,
+            correct,
+            total,
+        )
+        summary_text = (
             f"Результат по ключам датасета: **{correct}/{total}**\n"
             + "\n".join(details)
             + "\n\nГотовлю объяснения…"
         )
+        for chunk in _split_text(summary_text):
+            await message.answer(chunk)
         try:
-            explanation = await evaluator.explain_objective_result(
-                exercise, answers, details
-            )
-            await message.answer(explanation, reply_markup=main_menu())
+            explanation = await evaluator.explain_objective_result(exercise, answers, details)
+            for chunk in _split_text(explanation):
+                await message.answer(chunk, reply_markup=main_menu())
         except RuntimeError:
             await message.answer(
                 "Ключи датасета проверены, но GigaChat временно недоступен. "

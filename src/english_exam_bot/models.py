@@ -1,4 +1,3 @@
-
 """Typed domain models for IELTS exercises."""
 
 from dataclasses import dataclass, field
@@ -38,6 +37,7 @@ class Exercise:
     content: str
     questions: tuple[Question, ...] = ()
     audio_files: tuple[Path, ...] = ()
+    image_files: tuple[Path, ...] = ()
     source_file: Path = field(default_factory=Path)
     raw: dict[str, object] = field(default_factory=dict)
     metadata: dict[str, object] = field(default_factory=dict)

@@ -29,9 +29,7 @@ class ProgressStore:
         """Open a row-independent SQLite connection."""
         return sqlite3.connect(self._path)
 
-    def add(
-        self, user_id: int, section: Section, correct: int | None, total: int | None
-    ) -> None:
+    def add(self, user_id: int, section: Section, correct: int | None, total: int | None) -> None:
         """Store one completed exercise attempt."""
         with self._connect() as connection:
             connection.execute(

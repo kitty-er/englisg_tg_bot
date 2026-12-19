@@ -46,9 +46,8 @@ def load_settings() -> Settings:
         gigachat_credentials=giga_credentials,
         gigachat_scope=os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
         gigachat_model=giga_model,
-        gigachat_verify_ssl_certs=os.getenv(
-            "GIGACHAT_VERIFY_SSL_CERTS", "true"
-        ).lower() in {"1", "true", "yes"},
+        gigachat_verify_ssl_certs=os.getenv("GIGACHAT_VERIFY_SSL_CERTS", "true").lower()
+        in {"1", "true", "yes"},
         dataset_dir=Path(os.getenv("DATASET_DIR", "dataset")),
         database_path=Path(os.getenv("DATABASE_PATH", "data/progress.sqlite3")),
     )

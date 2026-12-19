@@ -1,4 +1,3 @@
-README.md
 pyproject.toml
 src/english_exam_bot/__init__.py
 src/english_exam_bot/config.py
