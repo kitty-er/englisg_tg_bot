@@ -30,3 +30,22 @@ def exercise_menu(section: Section) -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="🏠 Главное меню", callback_data="menu")],
         ]
     )
+
+
+def reading_result_menu(has_next: bool) -> InlineKeyboardMarkup:
+    """Build navigation after checking a Reading passage."""
+    buttons = []
+
+    if has_next:
+        buttons.append(
+            [
+                InlineKeyboardButton(
+                    text="➡️ Следующий текст",
+                    callback_data="reading:next",
+                )
+            ]
+        )
+
+    buttons.append([InlineKeyboardButton(text="🏠 Главное меню", callback_data="menu")])
+
+    return InlineKeyboardMarkup(inline_keyboard=buttons)

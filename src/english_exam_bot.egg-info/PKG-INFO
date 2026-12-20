@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: english-exam-bot
-Version: 1.0.0
-Summary: Telegram IELTS practice bot with GigaChat feedback
-Requires-Python: >=3.12
-Description-Content-Type: text/markdown
-Requires-Dist: aiogram<4,>=3.13
-Requires-Dist: gigachat<1,>=0.2.0
-Requires-Dist: python-dotenv<2,>=1.0

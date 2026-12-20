@@ -9,3 +9,12 @@ data/*.sqlite3
 dataset/
 dist/
 build/
+# Local datasets and temporary files
+dataset.zip
+dataset_tmp/
+
+# Build metadata
+*.egg-info/
+
+# Local editor settings
+.vscode/
