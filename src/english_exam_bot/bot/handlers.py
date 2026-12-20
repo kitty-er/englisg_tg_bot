@@ -345,7 +345,6 @@ def register_handlers(
         data = await state.get_data()
         message = callback.message
 
-
         test_id = str(data.get("reading_test_id", ""))
         next_number = data.get("next_passage_number")
 
@@ -360,7 +359,6 @@ def register_handlers(
 
         try:
             exercise = tasks.get_next_reading(test_id, next_number)
-
 
             if str(exercise.metadata.get("reading_test_id", "")) != test_id:
                 raise LookupError("Следующий текст принадлежит другому Reading-тесту.")
