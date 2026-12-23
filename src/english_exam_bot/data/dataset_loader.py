@@ -183,22 +183,35 @@ def _summary_questions(
         return []
 
     gap_ids = _GAP_RE.findall(template)
-    answers: list[tuple[int, str]] = []
+    answers: list[tuple[int, tuple[str, ...]]] = []
 
     for item in valid_items:
-        answer = _first_text(item, _ANSWER_KEYS)
-        if not answer:
+        item_answers = _as_strings(item.get("answer"))
+
+        if not item_answers:
+            item_answers = _as_strings(item.get("correct_answer"))
+
+        if not item_answers:
+            item_answers = _as_strings(item.get("correct"))
+
+        if not item_answers:
+            item_answers = _as_strings(item.get("key"))
+
+        accepted_answers = _as_strings(item.get("accepted_answers"))
+        all_answers = tuple(dict.fromkeys(item_answers + accepted_answers))
+
+        if not all_answers:
             continue
 
         order = item.get("question_order", len(answers) + 1)
         if not isinstance(order, int):
             order = len(answers) + 1
 
-        answers.append((order, answer))
+        answers.append((order, all_answers))
 
     result: list[Question] = []
 
-    for index, (number, answer) in enumerate(answers):
+    for index, (number, all_answers) in enumerate(answers):
         gap_id = gap_ids[index] if index < len(gap_ids) else ""
 
         prompt_parts: list[str] = []
@@ -223,7 +236,8 @@ def _summary_questions(
         result.append(
             Question(
                 prompt=prompt,
-                answers=(answer,),
+                answers=all_answers,
+                accepted_answers=all_answers[1:],
                 question_type="summary-completion",
                 number=number,
                 metadata=metadata,
@@ -252,16 +266,25 @@ def _table_questions(
             continue
 
         cells: list[str] = []
-        answer_gaps: list[tuple[int, dict[str, object], str]] = []
+        answer_gaps: list[tuple[int, dict[str, object], tuple[str, ...]]] = []
 
         for gap_index, gap in enumerate(gaps):
             if not isinstance(gap, dict):
                 continue
 
             gap_text = _string(gap.get("gap_text"))
-            answer = _string(gap.get("answer"))
+            gap_answers: list[str] = []
 
-            if not answer:
+            for key in _ANSWER_KEYS:
+                if key in gap:
+                    gap_answers.extend(_as_strings(gap[key]))
+                    break
+
+            accepted_answers = _as_strings(gap.get("accepted_answers"))
+
+            all_answers = tuple(dict.fromkeys(gap_answers + list(accepted_answers)))
+
+            if not all_answers:
                 cells.append(gap_text.replace("{{gap}}", "______"))
                 continue
 
@@ -270,9 +293,8 @@ def _table_questions(
                 cell_text = f"{gap_text} ______".strip()
 
             cells.append(cell_text)
-            answer_gaps.append((gap_index, gap, answer))
+            answer_gaps.append((gap_index, gap, all_answers))
 
-        # A row without answer keys is a table header.
         if not answer_gaps:
             if not table_headers:
                 table_headers = [
@@ -288,7 +310,7 @@ def _table_questions(
 
         prompt = " | ".join(cells)
 
-        for gap_index, gap, answer in answer_gaps:
+        for gap_index, gap, all_answers in answer_gaps:
             metadata = dict(group_metadata)
             metadata["row"] = row_prompt
             metadata["completion_gap"] = gap
@@ -298,7 +320,8 @@ def _table_questions(
             result.append(
                 Question(
                     prompt=prompt,
-                    answers=(answer,),
+                    answers=all_answers,
+                    accepted_answers=all_answers[1:],
                     question_type="table-completion",
                     number=number,
                     metadata=metadata,
@@ -678,6 +701,74 @@ def _normalize_listening_manifest(
     return exercises
 
 
+def _normalize_writing_tasks(
+    data: dict[str, object],
+    path: Path,
+) -> list[Exercise]:
+    tasks_raw = data.get("tasks")
+
+    if not isinstance(tasks_raw, list):
+        return []
+
+    base_metadata: dict[str, object] = {
+        key: data[key] for key in ("test_type", "difficulty", "duration", "status") if key in data
+    }
+
+    exercises: list[Exercise] = []
+
+    for index, task in enumerate(tasks_raw, start=1):
+        if not isinstance(task, dict):
+            continue
+
+        task_type = _string(task.get("task_type")).lower()
+
+        if task_type not in ("task1", "task2"):
+            continue
+
+        task_title = _first_text(task, ("title",)) or f"Writing Task {index}"
+        prompt = _first_text(task, ("prompt", "question", "task"))
+
+        if not prompt:
+            continue
+
+        task_id = _string(task.get("id")) or f"task-{index}"
+        task_number = task.get("task_number", index)
+        min_words = task.get("min_words", 0)
+        suggested_time = _string(task.get("suggested_time"))
+        figure_description = _string(task.get("figure_description"))
+
+        metadata = dict(base_metadata)
+        metadata["task_type"] = task_type
+        metadata["task_number"] = task_number
+        metadata["min_words"] = min_words
+        metadata["suggested_time"] = suggested_time
+        metadata["figure_description"] = figure_description
+
+        instructions_parts = []
+
+        if suggested_time:
+            instructions_parts.append(f"Рекомендуемое время: {suggested_time}.")
+
+        if isinstance(min_words, int) and min_words > 0:
+            instructions_parts.append(f"Минимум: {min_words} слов.")
+
+        exercises.append(
+            Exercise(
+                exercise_id=f"{path.parent.name}/{path.stem}/{task_id}",
+                section=Section.WRITING,
+                title=task_title,
+                instructions=" ".join(instructions_parts),
+                content=prompt,
+                image_files=_image_paths(task, path),
+                source_file=path,
+                raw=task,
+                metadata=metadata,
+            )
+        )
+
+    return exercises
+
+
 def _normalize(data: dict[str, object], path: Path) -> Exercise | None:
     """Convert one JSON document into a normalized exercise."""
     section = _infer_section(path)
@@ -750,6 +841,10 @@ def load_exercises(dataset_dir: Path) -> list[Exercise]:
             continue
 
         section = _infer_section(path)
+
+        if section is Section.WRITING and isinstance(raw.get("tasks"), list):
+            exercises.extend(_normalize_writing_tasks(raw, path))
+            continue
 
         if section is Section.LISTENING and isinstance(raw.get("sections"), list):
             exercises.extend(_normalize_listening_manifest(raw, path))

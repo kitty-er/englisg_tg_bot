@@ -24,6 +24,11 @@ class ProgressStore:
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )"""
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS welcomed_users (
+                    user_id INTEGER PRIMARY KEY
+                )"""
+            )
 
     def _connect(self) -> sqlite3.Connection:
         """Open a row-independent SQLite connection."""
@@ -47,3 +52,11 @@ class ProgressStore:
                 (user_id,),
             ).fetchall()
         return {str(row[0]): (int(row[1]), int(row[2]), int(row[3])) for row in rows}
+
+    def register_user(self, user_id: int) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO welcomed_users(user_id) VALUES (?)",
+                (user_id,),
+            )
+            return cursor.rowcount == 1

@@ -6,7 +6,14 @@ from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from english_exam_bot.bot.keyboards import exercise_menu, main_menu, reading_result_menu
+from english_exam_bot.bot.keyboards import (
+    exercise_menu,
+    main_menu,
+    reading_result_menu,
+    welcome_menu,
+    writing_exercise_menu,
+    writing_type_menu,
+)
 from english_exam_bot.bot.states import PracticeStates
 from english_exam_bot.models import Exercise, Question, Section
 from english_exam_bot.services.evaluator import Evaluator
@@ -51,23 +58,32 @@ def _parse_objective_answers(text: str, exercise: Exercise) -> list[str]:
 
     lines = [line.strip() for line in text.splitlines() if line.strip()]
 
-    # Numbered answers: 1. FALSE, 2. TRUE, 3. -
     numbered = [re.match(r"^(\d+)[.)]\s*(.*)$", line) for line in lines]
 
     if lines and all(match is not None for match in numbered):
+        question_numbers = {question.number: index for index, question in enumerate(questions)}
+
+        labels = [int(match.group(1)) for match in numbered if match is not None]
+
+        use_question_numbers = any(label > total for label in labels)
+
         for match in numbered:
             if match is None:
                 continue
 
-            index = int(match.group(1)) - 1
+            label = int(match.group(1))
             answer = match.group(2).strip()
 
-            if 0 <= index < total:
+            if use_question_numbers:
+                index = question_numbers.get(label)
+            else:
+                index = label - 1
+
+            if index is not None and 0 <= index < total:
                 answers[index] = "" if answer == "-" else answer
 
         return answers
 
-    # Unnumbered answers: one per line or separated by commas/semicolons.
     parsed: list[str] = []
 
     for line in lines:
@@ -191,12 +207,6 @@ def _format_exercise(exercise: Exercise) -> str:
 
         parts.append(line)
 
-    if exercise.section is Section.LISTENING and not exercise.audio_files:
-        parts.append(
-            "⚠️ Для этого задания в локальной копии не найден аудиофайл. "
-            "Это задание нельзя считать полноценным аудированием; выбери другое."
-        )
-
     return "\n\n".join(parts)
 
 
@@ -213,14 +223,16 @@ async def _send_exercise(
         exercise = selected_exercise
     elif section is Section.READING:
         exercise = tasks.choose_first_reading()
+    elif section is Section.LISTENING:
+        exercise = tasks.choose_listening(exclude_id)
     else:
         exercise = tasks.choose(section, exclude_id)
 
-    if section is Section.LISTENING and not exercise.audio_files:
+    if section is Section.LISTENING and (
+        not exercise.audio_files or not all(audio.is_file() for audio in exercise.audio_files)
+    ):
         await message.answer(
-            "В выбранном задании не найден аудиофайл. Чтобы не выдавать чтение за "
-            "аудирование, это упражнение пропущено. Выбери другое задание или проверь "
-            "локальную копию датасета.",
+            "В выбранном задании не найдены аудиофайлы. Попробуй выбрать другое задание.",
             reply_markup=main_menu(),
         )
         return
@@ -229,6 +241,7 @@ async def _send_exercise(
         exercise_id=exercise.exercise_id,
         section=section.value,
         source_file=str(exercise.source_file),
+        task_type=exercise.metadata.get("task_type"),
     )
 
     if section is Section.READING:
@@ -239,7 +252,12 @@ async def _send_exercise(
 
     if section is Section.WRITING:
         await state.set_state(PracticeStates.waiting_writing)
-        prompt = "Отправь эссе одним сообщением. Для более точной оценки соблюдай лимит задания."
+        task_type = exercise.metadata.get("task_type")
+
+        if task_type == "task1":
+            prompt = "📊 Опиши график одним сообщением. Старайся написать не менее 150 слов."
+        else:
+            prompt = "✍️ Отправь эссе одним сообщением. Старайся написать не менее 250 слов."
     else:
         await state.set_state(PracticeStates.waiting_objective_answers)
         prompt = (
@@ -248,24 +266,52 @@ async def _send_exercise(
             "• В столбик, с нумерацией или без неё.\n"
             "• Через запятую или точку с запятой.\n"
             "• Пропустить вопрос, поставив - на его месте.\n\n"
-            "Если используешь нумерацию, нумеруй ответы по порядку: "
-            "1, 2, 3 и так далее.\n"
+            "Если используешь нумерацию, можешь указывать реальные номера "
+            "вопросов из задания или нумеровать ответы по порядку: 1, 2, 3...\n"
             "Если без нумерации — соблюдай порядок вопросов.\n"
             "Для вопросов с вариантами указывай сам вариант ответа."
         )
 
     full_text = _format_exercise(exercise) + "\n\n" + prompt
+    chunks = _split_text(full_text)
 
-    for chunk in _split_text(full_text):
-        await message.answer(chunk, reply_markup=exercise_menu(section))
+    images_to_send = (
+        exercise.image_files if section is Section.WRITING and task_type == "task1" else []
+    )
+
+    has_media = bool(images_to_send or exercise.audio_files)
+
+    navigation_menu = (
+        writing_exercise_menu(str(task_type))
+        if section is Section.WRITING
+        else exercise_menu(section)
+    )
+
+    for index, chunk in enumerate(chunks):
+        is_last = index == len(chunks) - 1
+
+        await message.answer(
+            chunk,
+            reply_markup=navigation_menu if is_last and not has_media else None,
+        )
 
     if section is Section.WRITING:
-        for image in exercise.image_files:
-            await message.answer_photo(FSInputFile(image))
+        for index, image in enumerate(images_to_send):
+            is_last = index == len(images_to_send) - 1
+
+            await message.answer_photo(
+                FSInputFile(image),
+                reply_markup=navigation_menu if is_last else None,
+            )
 
     if section is Section.LISTENING:
-        for audio in exercise.audio_files:
-            await message.answer_audio(FSInputFile(audio))
+        for index, audio in enumerate(exercise.audio_files):
+            is_last = index == len(exercise.audio_files) - 1
+
+            await message.answer_audio(
+                FSInputFile(audio),
+                reply_markup=exercise_menu(section) if is_last else None,
+            )
 
 
 def register_handlers(
@@ -278,10 +324,41 @@ def register_handlers(
     @router.message(F.text == "/start")
     async def start(message: Message, state: FSMContext) -> None:
         await state.clear()
-        await message.answer(
-            "Привет! Я помогу подготовиться к IELTS. Выбери раздел:",
-            reply_markup=main_menu(),
-        )
+
+        user_id = message.from_user.id if message.from_user else 0
+        is_new_user = progress.register_user(user_id)
+
+        if is_new_user:
+            await message.answer(
+                "🎓 **Добро пожаловать в IELTS Practice!**\n\n"
+                "Твой помощник в подготовке к IELTS. "
+                "Тренируй навыки, выполняй задания и получай обратную связь "
+                "от искусственного интеллекта.\n\n"
+                "📚 **Что тебя ждёт:**\n\n"
+                "🎧 Listening — тренировка аудирования.\n"
+                "📖 Reading — практика чтения и понимания текстов.\n"
+                "✍️ Writing — проверка эссе и описаний графиков.\n"
+                "📊 Мой прогресс — отслеживание результатов.\n\n"
+                "Готов начать подготовку?",
+                reply_markup=welcome_menu(),
+            )
+        else:
+            await message.answer(
+                "С возвращением! Продолжим подготовку?",
+                reply_markup=main_menu(),
+            )
+
+    @router.callback_query(F.data == "start:practice")
+    async def start_practice(callback: CallbackQuery, state: FSMContext) -> None:
+        await state.clear()
+
+        if callback.message:
+            await callback.message.answer(
+                "Отлично! Выбирай раздел для тренировки:",
+                reply_markup=main_menu(),
+            )
+
+        await callback.answer()
 
     @router.callback_query(F.data == "menu")
     async def menu(callback: CallbackQuery, state: FSMContext) -> None:
@@ -302,8 +379,42 @@ def register_handlers(
         message = callback.message
 
         if isinstance(message, Message):
+            if section is Section.WRITING:
+                await state.clear()
+                await message.answer(
+                    "Выбери тип задания Writing:",
+                    reply_markup=writing_type_menu(),
+                )
+            else:
+                try:
+                    await _send_exercise(message, state, tasks, section)
+                except LookupError as error:
+                    await message.answer(str(error), reply_markup=main_menu())
+
+        await callback.answer()
+
+    @router.callback_query(F.data.startswith("writing:"))
+    async def select_writing_type(
+        callback: CallbackQuery,
+        state: FSMContext,
+    ) -> None:
+        task_type = (callback.data or "").split(":", maxsplit=1)[1]
+        message = callback.message
+
+        if task_type not in ("task1", "task2"):
+            await callback.answer("Неизвестный тип задания.", show_alert=True)
+            return
+
+        if isinstance(message, Message):
             try:
-                await _send_exercise(message, state, tasks, section)
+                exercise = tasks.choose_writing(task_type)
+                await _send_exercise(
+                    message,
+                    state,
+                    tasks,
+                    Section.WRITING,
+                    selected_exercise=exercise,
+                )
             except LookupError as error:
                 await message.answer(str(error), reply_markup=main_menu())
 
@@ -319,6 +430,25 @@ def register_handlers(
             try:
                 if section is Section.READING:
                     exercise = tasks.get(str(previous.get("exercise_id", "")))
+                    await _send_exercise(
+                        message,
+                        state,
+                        tasks,
+                        section,
+                        selected_exercise=exercise,
+                    )
+                elif section is Section.WRITING:
+                    task_type = str(previous.get("task_type", ""))
+
+                    if not task_type:
+                        exercise = tasks.get(str(previous.get("exercise_id", "")))
+                        task_type = str(exercise.metadata.get("task_type", ""))
+
+                    exercise = tasks.choose_writing(
+                        task_type,
+                        str(previous.get("exercise_id", "")) or None,
+                    )
+
                     await _send_exercise(
                         message,
                         state,
@@ -520,7 +650,7 @@ def register_handlers(
 
         await state.clear()
 
-        if is_reading and has_next:
+        if is_reading:
             await state.update_data(
                 reading_test_id=test_id,
                 next_passage_number=passage_number + 1,
