@@ -10,7 +10,7 @@ from english_exam_bot.config import load_settings
 from english_exam_bot.data.dataset_loader import load_exercises
 from english_exam_bot.models import Section
 from english_exam_bot.services.evaluator import Evaluator
-from english_exam_bot.services.gigachat import GigaChatService
+from english_exam_bot.services.groq_service import GroqService
 from english_exam_bot.services.progress import ProgressStore
 from english_exam_bot.services.task_service import TaskService
 
@@ -28,13 +28,12 @@ async def run() -> None:
     }
     logging.info("Загружены задания: %s", counts)
     tasks = TaskService(exercises)
-    giga = GigaChatService(
-        settings.gigachat_credentials,
-        settings.gigachat_scope,
-        settings.gigachat_model,
-        settings.gigachat_verify_ssl_certs,
+    groq = GroqService(
+        api_key=settings.groq_api_key,
+        model=settings.groq_model,
+        base_url=settings.groq_base_url,
     )
-    evaluator = Evaluator(giga)
+    evaluator = Evaluator(groq)
     progress = ProgressStore(settings.database_path)
     bot = Bot(token=settings.telegram_bot_token)
     dispatcher = Dispatcher()

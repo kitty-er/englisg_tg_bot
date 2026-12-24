@@ -545,24 +545,28 @@ def register_handlers(
             await state.clear()
             return
 
+        # Save first: the work must appear in the history even if the LLM is unavailable.
+        progress.add(
+            message.from_user.id if message.from_user else 0,
+            Section.WRITING,
+            None,
+            None,
+            exercise_id=exercise.exercise_id,
+            title=exercise.title,
+            answers=[message.text],
+        )
+
         await message.answer("Проверяю Writing. Это может занять некоторое время…")
 
         try:
             feedback = await evaluator.evaluate_writing(exercise, message.text)
-
-            progress.add(
-                message.from_user.id if message.from_user else 0,
-                Section.WRITING,
-                None,
-                None,
-            )
 
             for chunk in _split_text(feedback):
                 await message.answer(chunk, reply_markup=main_menu())
 
         except RuntimeError:
             await message.answer(
-                "Не удалось связаться с GigaChat. Попробуй позже; бот продолжает работать.",
+                "Не удалось связаться с Groq. Попробуй позже; бот продолжает работать.",
                 reply_markup=main_menu(),
             )
 
@@ -603,6 +607,10 @@ def register_handlers(
             exercise.section,
             correct,
             total,
+            exercise_id=exercise.exercise_id,
+            title=exercise.title,
+            answers=answers,
+            details=tasks.grade_details(exercise, answers),
         )
 
         summary_text = (
@@ -644,7 +652,7 @@ def register_handlers(
 
         except RuntimeError:
             await message.answer(
-                "Ключи датасета проверены, но GigaChat временно недоступен. "
+                "Ключи датасета проверены, но Groq временно недоступен. "
                 "Объяснение получить не удалось.",
             )
 

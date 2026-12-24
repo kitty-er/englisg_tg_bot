@@ -12,10 +12,9 @@ class Settings:
     """Validated application settings."""
 
     telegram_bot_token: str
-    gigachat_credentials: str
-    gigachat_scope: str
-    gigachat_model: str
-    gigachat_verify_ssl_certs: bool
+    groq_api_key: str
+    groq_base_url: str
+    groq_model: str
     dataset_dir: Path
     database_path: Path
 
@@ -24,14 +23,15 @@ def load_settings() -> Settings:
     """Load settings and fail early when required credentials are missing."""
     load_dotenv()
     telegram_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    giga_credentials = os.getenv("GIGACHAT_CREDENTIALS", "").strip()
-    giga_model = os.getenv("GIGACHAT_MODEL", "GigaChat-2").strip()
+    groq_api_key = os.getenv("GROQ_API_KEY", "").strip()
+    groq_base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
+    groq_model = os.getenv("GROQ_MODEL", "").strip()
     missing = [
         name
         for name, value in (
             ("TELEGRAM_BOT_TOKEN", telegram_token),
-            ("GIGACHAT_CREDENTIALS", giga_credentials),
-            ("GIGACHAT_MODEL", giga_model),
+            ("GROQ_API_KEY", groq_api_key),
+            ("GROQ_MODEL", groq_model),
         )
         if not value
     ]
@@ -43,11 +43,9 @@ def load_settings() -> Settings:
         )
     return Settings(
         telegram_bot_token=telegram_token,
-        gigachat_credentials=giga_credentials,
-        gigachat_scope=os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
-        gigachat_model=giga_model,
-        gigachat_verify_ssl_certs=os.getenv("GIGACHAT_VERIFY_SSL_CERTS", "true").lower()
-        in {"1", "true", "yes"},
+        groq_api_key=groq_api_key,
+        groq_base_url=groq_base_url,
+        groq_model=groq_model,
         dataset_dir=Path(os.getenv("DATASET_DIR", "dataset")),
         database_path=Path(os.getenv("DATABASE_PATH", "data/progress.sqlite3")),
     )

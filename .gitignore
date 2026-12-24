@@ -18,3 +18,9 @@ dataset_tmp/
 
 # Local editor settings
 .vscode/
+# IDE settings
+.idea/
+
+# Environment files (keep the example template)
+.env.*
+!.env.example

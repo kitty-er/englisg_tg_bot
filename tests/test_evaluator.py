@@ -1,4 +1,4 @@
-"""Tests for prompt routing and GigaChat failure handling."""
+"""Tests for prompt routing and Groq failure handling."""
 
 from unittest.mock import AsyncMock
 
@@ -6,11 +6,11 @@ import pytest
 
 from english_exam_bot.models import Section
 from english_exam_bot.services.evaluator import Evaluator
-from english_exam_bot.services.gigachat import GigaChatService
+from english_exam_bot.services.groq_service import GroqService
 
 
 @pytest.mark.asyncio
-async def test_writing_calls_gigachat(exercises) -> None:
+async def test_writing_calls_groq(exercises) -> None:
     writing = next(item for item in exercises if item.section is Section.WRITING)
     client = AsyncMock()
     client.complete.return_value = "Feedback"
@@ -27,8 +27,12 @@ async def test_writing_rejects_other_section(exercises) -> None:
 
 
 @pytest.mark.asyncio
-async def test_gigachat_wraps_provider_errors() -> None:
-    service = GigaChatService("key", "scope", "model", True)
-    service._complete_sync = lambda prompt: (_ for _ in ()).throw(ConnectionError("offline"))
-    with pytest.raises(RuntimeError, match="GigaChat"):
+async def test_groq_wraps_provider_errors() -> None:
+    service = GroqService("key", "test-model", "https://api.groq.com/openai/v1")
+
+    async def _fail(*args, **kwargs):
+        raise ConnectionError("offline")
+
+    service._client.chat.completions.create = _fail  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="Groq"):
         await service.complete("test")

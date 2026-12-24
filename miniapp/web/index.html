@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IELTS Mini App — Прогресс и история</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>IELTS Practice Mini App</h1>
+      <p class="subtitle">Локальная проверка по ключам датасета, история и прогресс (без LLM)</p>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="progress">Прогресс</button>
+      <button class="tab" data-tab="practice">Проверка задания</button>
+      <button class="tab" data-tab="history">История</button>
+    </nav>
+
+    <section id="tab-progress" class="panel active">
+      <div id="progress-cards" class="grid"></div>
+    </section>
+
+    <section id="tab-practice" class="panel">
+      <label class="field">
+        <span>Раздел</span>
+        <select id="section-select">
+          <option value="">Все разделы</option>
+          <option value="reading">Reading</option>
+          <option value="listening">Listening</option>
+          <option value="writing">Writing</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Задание</span>
+        <select id="exercise-select"></select>
+      </label>
+      <div id="exercise-content" class="card"></div>
+      <form id="answers-form" class="card">
+        <label class="field">
+          <span>Ответы (по одному на строку)</span>
+          <textarea id="answers-input" rows="6" placeholder="1. answer&#10;2. answer"></textarea>
+        </label>
+        <button type="submit" class="btn">Проверить и сохранить</button>
+      </form>
+      <div id="check-result" class="card hidden"></div>
+    </section>
+
+    <section id="tab-history" class="panel">
+      <div id="history-list" class="stack"></div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

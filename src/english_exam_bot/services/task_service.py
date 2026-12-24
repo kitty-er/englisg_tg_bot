@@ -2,6 +2,7 @@
 
 import random
 import re
+from typing import Any
 
 from english_exam_bot.models import Exercise, Section
 
@@ -77,34 +78,48 @@ class TaskService:
         raise LookupError("Текущее задание больше не найдено в датасете.")
 
     @staticmethod
-    def grade(exercise: Exercise, user_answers: list[str]) -> tuple[int, int, list[str]]:
-        """Compare user answers with dataset answer keys; never ask an LLM to grade."""
+    def grade_details(exercise: Exercise, user_answers: list[str]) -> list[dict[str, Any]]:
+        """Check every keyed question; the result is stored in the Mini App history."""
         questions = [question for question in exercise.questions if question.answers]
 
         if not questions:
             raise ValueError("В этом задании датасет не содержит ключей правильных ответов.")
 
-        details: list[str] = []
-        correct = 0
+        items: list[dict[str, Any]] = []
 
         for index, question in enumerate(questions):
-            actual = user_answers[index] if index < len(user_answers) else ""
-            actual = re.sub(r"^\d+[\.\)]\s*", "", actual).strip()
-            actual = " ".join(actual.casefold().split())
+            given = user_answers[index] if index < len(user_answers) else ""
+            given = re.sub(r"^\d+[\.\)]\s*", "", given).strip()
+            actual = " ".join(given.casefold().split())
 
             expected_answers = set(question.answers + question.accepted_answers)
             expected = {" ".join(answer.casefold().split()) for answer in expected_answers}
 
-            is_correct = actual in expected
-            correct += int(is_correct)
-
-            details.append(
-                f"{question.number}. {'Верно' if is_correct else 'Неверно'}; "
-                f"ваш ответ: {actual or 'нет ответа'}; "
-                f"правильный: {' / '.join(sorted(expected_answers))}"
+            items.append(
+                {
+                    "number": question.number,
+                    "prompt": question.prompt[:300],
+                    "user_answer": given,
+                    "expected": sorted(expected_answers),
+                    "is_correct": actual in expected,
+                }
             )
 
-        return correct, len(questions), details
+        return items
+
+    @staticmethod
+    def grade(exercise: Exercise, user_answers: list[str]) -> tuple[int, int, list[str]]:
+        """Compare user answers with dataset answer keys; never ask an LLM to grade."""
+        items = TaskService.grade_details(exercise, user_answers)
+
+        details = [
+            f"{item['number']}. {'Верно' if item['is_correct'] else 'Неверно'}; "
+            f"ваш ответ: {' '.join(str(item['user_answer']).casefold().split()) or 'нет ответа'}; "
+            f"правильный: {' / '.join(item['expected'])}"
+            for item in items
+        ]
+
+        return sum(bool(item["is_correct"]) for item in items), len(items), details
 
     def choose_writing(
         self,

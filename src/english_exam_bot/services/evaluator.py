@@ -3,15 +3,15 @@
 import json
 
 from english_exam_bot.models import Exercise, Section
-from english_exam_bot.services.gigachat import GigaChatService
+from english_exam_bot.services.groq_service import GroqService
 
 
 class Evaluator:
     """Create section-specific prompts and request explanatory feedback."""
 
-    def __init__(self, gigachat: GigaChatService) -> None:
+    def __init__(self, groq: GroqService) -> None:
         """Initialize evaluator with the provider adapter."""
-        self._gigachat = gigachat
+        self._groq = groq
 
     async def explain_objective_result(
         self, exercise: Exercise, user_answers: list[str], details: list[str]
@@ -27,7 +27,7 @@ class Evaluator:
             "Объясни причины ошибок, укажи на полезные стратегии и лексику. "
             "Отвечай по-русски, примеры английских выражений оставляй на английском."
         )
-        return await self._gigachat.complete(prompt)
+        return await self._groq.complete(prompt)
 
     async def evaluate_writing(self, exercise: Exercise, essay: str) -> str:
         if exercise.section is not Section.WRITING:
@@ -79,4 +79,4 @@ class Evaluator:
             "Отвечай по-русски, английские примеры оставляй на английском."
         )
 
-        return await self._gigachat.complete(prompt)
+        return await self._groq.complete(prompt)

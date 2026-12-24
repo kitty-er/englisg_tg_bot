@@ -1,7 +1,10 @@
 """SQLite persistence for user training statistics."""
 
+import json
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from english_exam_bot.models import Section
 
@@ -29,18 +32,62 @@ class ProgressStore:
                     user_id INTEGER PRIMARY KEY
                 )"""
             )
+            # The Mini App reads its "History" screen from this table.
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS miniapp_submissions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    exercise_id TEXT NOT NULL,
+                    section TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    user_answers_json TEXT NOT NULL,
+                    details_json TEXT NOT NULL,
+                    correct INTEGER,
+                    total INTEGER,
+                    created_at TEXT NOT NULL
+                )"""
+            )
 
     def _connect(self) -> sqlite3.Connection:
         """Open a row-independent SQLite connection."""
         return sqlite3.connect(self._path)
 
-    def add(self, user_id: int, section: Section, correct: int | None, total: int | None) -> None:
-        """Store one completed exercise attempt."""
+    def add(
+        self,
+        user_id: int,
+        section: Section,
+        correct: int | None,
+        total: int | None,
+        *,
+        exercise_id: str = "",
+        title: str | None = None,
+        answers: list[str] | None = None,
+        details: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """Store one completed attempt for the statistics and, if titled, for the history."""
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO attempts(user_id, section, correct, total) VALUES (?, ?, ?, ?)",
                 (user_id, section.value, correct, total),
             )
+            if title is not None:
+                connection.execute(
+                    """INSERT INTO miniapp_submissions(
+                        user_id, exercise_id, section, title,
+                        user_answers_json, details_json, correct, total, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        user_id,
+                        exercise_id,
+                        section.value,
+                        title,
+                        json.dumps(answers or [], ensure_ascii=False),
+                        json.dumps(details or [], ensure_ascii=False),
+                        correct,
+                        total,
+                        datetime.now(UTC).isoformat(timespec="seconds"),
+                    ),
+                )
 
     def summary(self, user_id: int) -> dict[str, tuple[int, int, int]]:
         """Return section -> (attempts, correct answers, total questions)."""
