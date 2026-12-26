@@ -5,23 +5,7 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="28e336f7-2878-407b-a2a8-77409666baba" name="Changes" comment="Initial commit">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/english_exam_bot.iml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pyproject.toml" beforeDir="false" afterPath="$PROJECT_DIR$/pyproject.toml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/bot/handlers.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/bot/handlers.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/bot/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/bot/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/services/evaluator.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/services/evaluator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/services/gigachat.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/services/progress.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/services/progress.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/english_exam_bot/services/task_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/english_exam_bot/services/task_service.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_evaluator.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_evaluator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/uv.lock" beforeDir="false" afterPath="$PROJECT_DIR$/uv.lock" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
